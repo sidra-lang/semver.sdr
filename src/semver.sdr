@@ -15,7 +15,7 @@ use std.str.{intToStr, strJoin}
 
 /// Convert a value to its canonical string representation.
 pub concept Show a {
-    show: a -> String
+    def show: a -> String
 }
 
 /// A parsed Semantic Versioning 2.0.0 version (`major.minor.patch[-pre][+build]`).
@@ -224,15 +224,15 @@ pub verified def versionExactEq(a: Version, b: Version): Bool =
     && strListEq(a.pre, b.pre)
     && strListEq(a.build, b.build)
 
-pub instance Eq Version {
-    def eq(a: Version, b: Version): Bool = compareVersion(a, b) == 0
+instance Eq Version {
+    def (==)(a: Version, b: Version): Bool = compareVersion(a, b) == 0
 }
 
-pub instance Ord Version {
+instance Ord Version {
     def compare(a: Version, b: Version): Int = compareVersion(a, b)
 }
 
-pub instance Show Version {
+instance Show Version {
     def show(v: Version): String = formatVersion(v)
 }
 
@@ -482,11 +482,11 @@ verified def formatBranches(bs: List (List Comparator)): String = match bs {
 /// Format a `VersionReq` as a canonical range expression.
 pub verified def formatVersionReq(req: VersionReq): String = formatBranches(req.branches)
 
-pub instance Show Comparator {
+instance Show Comparator {
     def show(c: Comparator): String = formatComparator(c)
 }
 
-pub instance Show VersionReq {
+instance Show VersionReq {
     def show(req: VersionReq): String = formatVersionReq(req)
 }
 
