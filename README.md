@@ -22,7 +22,7 @@ Add to your `sidra.toml`:
 
 ```toml
 [deps]
-semver = { git = "github.com/sidra-lang/semver.sdr", version = "0.1.0" }
+semver = { git = "github.com/sidra-lang/semver.sdr", version = "0.2.0" }
 ```
 
 ```sidra
