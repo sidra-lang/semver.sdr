@@ -4,7 +4,8 @@
 
 use std.option.{Option, Some, None}
 use std.result.{Result, Ok, Err}
-use std.list.{listIsEmpty, listRev}
+use std.list.listRev
+use std.control.isEmpty
 use std.char.{isDigitByte, isAlphaNumByte, isSpaceByte}
 use std.buf.{bufNew, bufPushByte, bufPushStr, bufToString}
 use std.str.{intToStr, strJoin}
@@ -75,7 +76,7 @@ pub verified def versionFull(major: Int, minor: Int, patch: Int, pre: List Strin
     Version { major: major, minor: minor, patch: patch, pre: pre, build: build }
 
 /// Return `true` if `v` has one or more pre-release identifiers.
-pub verified def isPrerelease(v: Version): Bool = !listIsEmpty(v.pre)
+pub verified def isPrerelease(v: Version): Bool = !isEmpty(v.pre)
 
 /// Format a `Version` in canonical SemVer 2.0.0 form (`major.minor.patch[-pre][+build]`).
 pub verified def formatVersion(v: Version): String = {
@@ -85,11 +86,11 @@ pub verified def formatVersion(v: Version): String = {
     bufPushStr(b, intToStr(v.minor));
     bufPushByte(b, 46);
     bufPushStr(b, intToStr(v.patch));
-    if (!listIsEmpty(v.pre)) {
+    if (!isEmpty(v.pre)) {
         bufPushByte(b, 45);
         bufPushStr(b, strJoin(v.pre, "."))
     } else ();
-    if (!listIsEmpty(v.build)) {
+    if (!isEmpty(v.build)) {
         bufPushByte(b, 43);
         bufPushStr(b, strJoin(v.build, "."))
     } else ();
@@ -459,7 +460,7 @@ pub verified def formatComparator(c: Comparator): String = match c.op {
             },
             None -> (),
         };
-        if (!listIsEmpty(c.pre)) {
+        if (!isEmpty(c.pre)) {
             bufPushByte(b, 45);
             bufPushStr(b, strJoin(c.pre, "."))
         } else ();
@@ -582,7 +583,7 @@ pub verified def parseComparator(raw: String): Result Comparator String = {
             let parts = splitDotStrict(coreStr, "comparator version")?;
             match parts {
                 Cons(majS, Nil) -> {
-                    if (!listIsEmpty(pre) || plusIdx >= 0) {
+                    if (!isEmpty(pre) || plusIdx >= 0) {
                         Err("prerelease/build metadata requires major.minor.patch: '" + s + "'")
                     } else if (isWildcardToken(majS)) {
                         if (hasExplicitOp) Err("wildcard cannot be combined with operator: '" + s + "'")
@@ -594,7 +595,7 @@ pub verified def parseComparator(raw: String): Result Comparator String = {
                     }
                 },
                 Cons(majS, Cons(minS, Nil)) -> {
-                    if (!listIsEmpty(pre) || plusIdx >= 0) {
+                    if (!isEmpty(pre) || plusIdx >= 0) {
                         Err("prerelease/build metadata requires major.minor.patch: '" + s + "'")
                     } else if (isWildcardToken(majS)) {
                         if (isWildcardToken(minS)) {
@@ -618,7 +619,7 @@ pub verified def parseComparator(raw: String): Result Comparator String = {
                 Cons(majS, Cons(minS, Cons(patS, Nil))) -> {
                     if (isWildcardToken(majS)) {
                         if (isWildcardToken(minS) && isWildcardToken(patS)) {
-                            if (hasExplicitOp || !listIsEmpty(pre) || plusIdx >= 0) {
+                            if (hasExplicitOp || !isEmpty(pre) || plusIdx >= 0) {
                                 Err("wildcard cannot be combined with operator or prerelease/build: '" + s + "'")
                             } else {
                                 Ok(Comparator { op: OpWildcard, major: None, minor: None, patch: None, pre: Nil })
@@ -630,7 +631,7 @@ pub verified def parseComparator(raw: String): Result Comparator String = {
                         let maj = parseNonNegNoLeadingZero(majS, "major")?;
                         if (isWildcardToken(minS)) {
                             if (isWildcardToken(patS)) {
-                                if (hasExplicitOp || !listIsEmpty(pre) || plusIdx >= 0) {
+                                if (hasExplicitOp || !isEmpty(pre) || plusIdx >= 0) {
                                     Err("wildcard cannot be combined with operator or prerelease/build: '" + s + "'")
                                 } else {
                                     Ok(Comparator { op: OpWildcard, major: Some(maj), minor: None, patch: None, pre: Nil })
@@ -641,7 +642,7 @@ pub verified def parseComparator(raw: String): Result Comparator String = {
                         } else {
                             let min = parseNonNegNoLeadingZero(minS, "minor")?;
                             if (isWildcardToken(patS)) {
-                                if (hasExplicitOp || !listIsEmpty(pre) || plusIdx >= 0) {
+                                if (hasExplicitOp || !isEmpty(pre) || plusIdx >= 0) {
                                     Err("wildcard cannot be combined with operator or prerelease/build: '" + s + "'")
                                 } else {
                                     Ok(Comparator { op: OpWildcard, major: Some(maj), minor: Some(min), patch: None, pre: Nil })
@@ -913,7 +914,7 @@ verified def matchesComparatorBounds(c: Comparator, v: Version): Bool = match c.
 }
 
 verified def comparatorAllowsPrerelease(c: Comparator, v: Version): Bool =
-    if (listIsEmpty(c.pre)) false
+    if (isEmpty(c.pre)) false
     else match (c.major, c.minor, c.patch) {
         (Some(maj), Some(min), Some(pat)) ->
             v.major == maj && v.minor == min && v.patch == pat,
@@ -921,7 +922,7 @@ verified def comparatorAllowsPrerelease(c: Comparator, v: Version): Bool =
     }
 
 verified def hasTrivialZeroLowerBound(c: Comparator): Bool =
-    if (!listIsEmpty(c.pre)) false
+    if (!isEmpty(c.pre)) false
     else match c.op {
         OpWildcard -> match (c.major, c.minor) {
             (None, _) -> true,
@@ -970,20 +971,20 @@ verified def anyAllowsPrerelease(cs: List Comparator, v: Version): Bool = match 
 /// Return `true` if `v` matches a single `Comparator`, enforcing the pre-release gate.
 pub verified def matchesComparator(c: Comparator, v: Version): Bool =
     if (!matchesComparatorBounds(c, v)) false
-    else if (listIsEmpty(v.pre)) true
+    else if (isEmpty(v.pre)) true
     else comparatorAllowsPrerelease(c, v)
 
 verified def matchesBranch(cs: List Comparator, v: Version): Bool = {
-    let preAllowed = if (listIsEmpty(v.pre)) true else anyAllowsPrerelease(cs, v);
+    let preAllowed = if (isEmpty(v.pre)) true else anyAllowsPrerelease(cs, v);
     if (!preAllowed) false
     else {
-        let allowZeroPre = v.major == 0 && v.minor == 0 && v.patch == 0 && !listIsEmpty(v.pre);
+        let allowZeroPre = v.major == 0 && v.minor == 0 && v.patch == 0 && !isEmpty(v.pre);
         allBoundsMatch(cs, v, allowZeroPre)
     }
 }
 
 verified def isAnyComparator(c: Comparator): Bool =
-    if (!listIsEmpty(c.pre)) false
+    if (!isEmpty(c.pre)) false
     else match c.op {
         OpWildcard -> match c.major {
             None -> true,
@@ -1004,7 +1005,7 @@ verified def allAnyComparators(cs: List Comparator): Bool = match cs {
 }
 
 verified def isAnyBranch(cs: List Comparator): Bool =
-    !listIsEmpty(cs) && allAnyComparators(cs)
+    !isEmpty(cs) && allAnyComparators(cs)
 
 verified def hasAnyBranch(bs: List (List Comparator)): Bool = match bs {
     Nil -> false,
@@ -1025,5 +1026,5 @@ verified def anyBranchMatches(bs: List (List Comparator), v: Version): Bool = ma
 /// - Otherwise, a pre-release `Version` only matches a branch when at least one comparator
 ///   in that branch specifies a pre-release tag on the exact same `(major, minor, patch)` tuple.
 pub verified def matches(req: VersionReq, v: Version): Bool =
-    if (hasAnyBranch(req.branches)) listIsEmpty(v.pre) && compareVersion(v, version(0, 0, 0)) >= 0
+    if (hasAnyBranch(req.branches)) isEmpty(v.pre) && compareVersion(v, version(0, 0, 0)) >= 0
     else anyBranchMatches(req.branches, v)
