@@ -105,16 +105,14 @@ verified def isAllDigits(s: String): Bool = {
     let n = strLen(s);
     if (n == 0) false
     else {
-        let i = cellNew(0);
-        let ok = cellNew(true);
-        while (cellGet(i) < n && cellGet(ok))
-            invariant 0 <= cellGet(i) && cellGet(i) <= n
-            decreases n - cellGet(i)
+        for (i = 0)
+            invariant 0 <= i && i <= n
+            decreases n - i
         {
-            if (!isDigitByte(strByteAt(s, cellGet(i)))) cellSet(ok, false) else ();
-            cellSet(i, cellGet(i) + 1)
-        };
-        cellGet(ok)
+            if (i >= n) true
+            else if (!isDigitByte(strByteAt(s, i))) false
+            else continue(i + 1)
+        }
     }
 }
 
@@ -122,14 +120,14 @@ verified def stripLeadingZeros(s: String): String
     ensures res -> (strLen(s) > 0 ==> strLen(res) > 0) && (strLen(s) == 0 ==> strLen(res) == 0)
 = {
     let n = strLen(s);
-    let i = cellNew(0);
-    while (cellGet(i) + 1 < n && strByteAt(s, cellGet(i)) == 48)
-        invariant 0 <= cellGet(i) && (n == 0 ==> cellGet(i) == 0) && (n > 0 ==> cellGet(i) < n)
-        decreases n - cellGet(i)
+    let i = for (i = 0)
+        invariant 0 <= i && (n == 0 ==> i == 0) && (n > 0 ==> i < n)
+        decreases n - i
     {
-        cellSet(i, cellGet(i) + 1)
+        if (i + 1 < n && strByteAt(s, i) == 48) continue(i + 1)
+        else i
     };
-    if (cellGet(i) == 0) s else strSlice(s, cellGet(i), n)
+    if (i == 0) s else strSlice(s, i, n)
 }
 
 verified def compareAscii(a: String, b: String): Int
@@ -138,21 +136,20 @@ verified def compareAscii(a: String, b: String): Int
     let na = strLen(a);
     let nb = strLen(b);
     let lim = if (na < nb) na else nb;
-    let i = cellNew(0);
-    let res = cellNew(0);
-    while (cellGet(i) < lim && cellGet(res) == 0)
-        invariant 0 <= cellGet(i) && cellGet(i) <= lim
-        invariant cellGet(res) == -1 || cellGet(res) == 0 || cellGet(res) == 1
-        decreases lim - cellGet(i)
+    let res = for (i = 0)
+        invariant 0 <= i && i <= lim
+        decreases lim - i
     {
-        let ba = strByteAt(a, cellGet(i));
-        let bb = strByteAt(b, cellGet(i));
-        if (ba < bb) cellSet(res, -1)
-        else if (ba > bb) cellSet(res, 1)
-        else ();
-        cellSet(i, cellGet(i) + 1)
+        if (i >= lim) 0
+        else {
+            let ba = strByteAt(a, i);
+            let bb = strByteAt(b, i);
+            if (ba < bb) -1
+            else if (ba > bb) 1
+            else continue(i + 1)
+        }
     };
-    if (cellGet(res) != 0) cellGet(res)
+    if (res != 0) res
     else if (na < nb) -1
     else if (na > nb) 1
     else 0
@@ -250,31 +247,25 @@ verified def parseNonNegNoLeadingZero(s: String, label: String): Result Int Stri
     if (n == 0) Err("empty " + label + " component")
     else if (n > 1 && strByteAt(s, 0) == 48) Err("leading zero in " + label + " component: '" + s + "'")
     else {
-        let i = cellNew(0);
-        let acc = cellNew(0);
-        let errKind = cellNew(0); // 0 = ok, 1 = invalid char, 2 = overflow
-        while (cellGet(i) < n && cellGet(errKind) == 0)
-            invariant 0 <= cellGet(i) && cellGet(i) <= n && cellGet(acc) >= 0
-            decreases n - cellGet(i)
+        for (i = 0, acc = 0)
+            invariant 0 <= i && i <= n && acc >= 0
+            decreases n - i
         {
-            let b = strByteAt(s, cellGet(i));
-            if (!isDigitByte(b)) {
-                cellSet(errKind, 1)
-            } else {
-                let d = b - 48;
-                let cur = cellGet(acc);
-                if (cur > (2147483647 - d) / 10) {
-                    cellSet(errKind, 2)
+            if (i >= n) Ok(acc)
+            else {
+                let b = strByteAt(s, i);
+                if (!isDigitByte(b)) {
+                    Err("invalid character in " + label + " component: '" + s + "'")
                 } else {
-                    cellSet(acc, cur * 10 + d)
+                    let d = b - 48;
+                    if (acc > (2147483647 - d) / 10) {
+                        Err(label + " component overflows 32-bit Int: '" + s + "'")
+                    } else {
+                        continue(i + 1, acc * 10 + d)
+                    }
                 }
-            };
-            cellSet(i, cellGet(i) + 1)
-        };
-        let ek = cellGet(errKind);
-        if (ek == 1) Err("invalid character in " + label + " component: '" + s + "'")
-        else if (ek == 2) Err(label + " component overflows 32-bit Int: '" + s + "'")
-        else Ok(cellGet(acc))
+            }
+        }
     }
 }
 
@@ -282,49 +273,42 @@ verified def splitDotStrict(s: String, kind: String): Result (List String) Strin
     let n = strLen(s);
     if (n == 0) Err("empty " + kind + " section")
     else {
-        let i = cellNew(0);
-        let start = cellNew(0);
-        let parts = cellNew(Nil);
-        let hasErr = cellNew(false);
-        while (cellGet(i) < n && !cellGet(hasErr))
-            invariant 0 <= cellGet(i) && cellGet(i) <= n
-            invariant 0 <= cellGet(start) && cellGet(start) <= cellGet(i)
-            decreases n - cellGet(i)
+        for (i = 0, start = 0, parts = Nil)
+            invariant 0 <= i && i <= n
+            invariant 0 <= start && start <= i
+            decreases n - i
         {
-            let idx = cellGet(i);
-            if (strByteAt(s, idx) == 46) {
-                let segLen = idx - cellGet(start);
-                if (segLen == 0) {
-                    cellSet(hasErr, true)
-                } else {
-                    let seg = strSlice(s, cellGet(start), idx);
-                    cellSet(parts, Cons(seg, cellGet(parts)));
-                    cellSet(start, idx + 1)
+            if (i >= n) {
+                if (n - start == 0) Err("empty identifier in " + kind)
+                else {
+                    let lastSeg = strSlice(s, start, n);
+                    Ok(listRev(Cons(lastSeg, parts)))
                 }
-            } else ();
-            cellSet(i, idx + 1)
-        };
-        if (cellGet(hasErr) || n - cellGet(start) == 0) {
-            Err("empty identifier in " + kind)
-        } else {
-            let lastSeg = strSlice(s, cellGet(start), n);
-            Ok(listRev(Cons(lastSeg, cellGet(parts))))
+            } else if (strByteAt(s, i) == 46) {
+                let segLen = i - start;
+                if (segLen == 0) Err("empty identifier in " + kind)
+                else {
+                    let seg = strSlice(s, start, i);
+                    continue(i + 1, i + 1, Cons(seg, parts))
+                }
+            } else {
+                continue(i + 1, start, parts)
+            }
         }
     }
 }
 
 verified def validateIdentChars(seg: String, kind: String): Result Void String = {
     let n = strLen(seg);
-    let i = cellNew(0);
-    let ok = cellNew(true);
-    while (cellGet(i) < n && cellGet(ok))
-        invariant 0 <= cellGet(i) && cellGet(i) <= n
-        decreases n - cellGet(i)
+    let ok = for (i = 0)
+        invariant 0 <= i && i <= n
+        decreases n - i
     {
-        if (!isIdentByte(strByteAt(seg, cellGet(i)))) cellSet(ok, false) else ();
-        cellSet(i, cellGet(i) + 1)
+        if (i >= n) true
+        else if (!isIdentByte(strByteAt(seg, i))) false
+        else continue(i + 1)
     };
-    if (cellGet(ok)) Ok(())
+    if (ok) Ok(())
     else Err("invalid character in " + kind + " identifier: '" + seg + "'")
 }
 
@@ -355,17 +339,14 @@ verified def findFirstByte(s: String, target: Int, from: Int): Int
     ensures res -> res == -1 || (res >= from && res < strLen(s))
 = {
     let n = strLen(s);
-    let i = cellNew(from);
-    let found = cellNew(-1);
-    while (cellGet(i) < n && cellGet(found) == -1)
-        invariant from <= cellGet(i) && cellGet(i) <= n
-        invariant cellGet(found) == -1 || (cellGet(found) >= from && cellGet(found) < n)
-        decreases n - cellGet(i)
+    for (i = from)
+        invariant from <= i && i <= n
+        decreases n - i
     {
-        if (strByteAt(s, cellGet(i)) == target) cellSet(found, cellGet(i)) else ();
-        cellSet(i, cellGet(i) + 1)
-    };
-    cellGet(found)
+        if (i >= n) -1
+        else if (strByteAt(s, i) == target) i
+        else continue(i + 1)
+    }
 }
 
 verified def parsePreSection(raw: String): Result (List String) String = {
@@ -499,42 +480,37 @@ verified def isWildcardToken(s: String): Bool = s == "*" || s == "x" || s == "X"
 
 verified def trimSpaces(s: String): String = {
     let n = strLen(s);
-    let l = cellNew(0);
-    while (cellGet(l) < n && isSpaceByte(strByteAt(s, cellGet(l))))
-        invariant 0 <= cellGet(l) && cellGet(l) <= n
-        decreases n - cellGet(l)
+    let l = for (l = 0)
+        invariant 0 <= l && l <= n
+        decreases n - l
     {
-        cellSet(l, cellGet(l) + 1)
+        if (l < n && isSpaceByte(strByteAt(s, l))) continue(l + 1)
+        else l
     };
-    let r = cellNew(n);
-    while (cellGet(r) > cellGet(l) && isSpaceByte(strByteAt(s, cellGet(r) - 1)))
-        invariant cellGet(l) <= cellGet(r) && cellGet(r) <= n
-        decreases cellGet(r) - cellGet(l)
+    let r = for (r = n)
+        invariant l <= r && r <= n
+        decreases r - l
     {
-        cellSet(r, cellGet(r) - 1)
+        if (r > l && isSpaceByte(strByteAt(s, r - 1))) continue(r - 1)
+        else r
     };
-    strSlice(s, cellGet(l), cellGet(r))
+    strSlice(s, l, r)
 }
 
 verified def splitOrBranches(s: String): List String = {
     let n = strLen(s);
-    let i = cellNew(0);
-    let start = cellNew(0);
-    let acc = cellNew(Nil);
-    while (cellGet(i) < n)
-        invariant 0 <= cellGet(start) && cellGet(start) <= cellGet(i) && cellGet(i) <= n
-        decreases n - cellGet(i)
+    for (i = 0, start = 0, acc = Nil)
+        invariant 0 <= start && start <= i && i <= n
+        decreases n - i
     {
-        if (cellGet(i) + 1 < n && strByteAt(s, cellGet(i)) == 124 && strByteAt(s, cellGet(i) + 1) == 124) {
-            cellSet(acc, Cons(strSlice(s, cellGet(start), cellGet(i)), cellGet(acc)));
-            cellSet(i, cellGet(i) + 2);
-            cellSet(start, cellGet(i))
+        if (i >= n) {
+            listRev(Cons(strSlice(s, start, n), acc))
+        } else if (i + 1 < n && strByteAt(s, i) == 124 && strByteAt(s, i + 1) == 124) {
+            continue(i + 2, i + 2, Cons(strSlice(s, start, i), acc))
         } else {
-            cellSet(i, cellGet(i) + 1)
+            continue(i + 1, start, acc)
         }
-    };
-    cellSet(acc, Cons(strSlice(s, cellGet(start), n), cellGet(acc)));
-    listRev(cellGet(acc))
+    }
 }
 
 verified def isOpStartByte(b: Int): Bool =
@@ -663,66 +639,43 @@ pub verified def parseComparator(raw: String): Result Comparator String = {
 
 verified def splitCommaStrict(s: String): Result (List String) String = {
     let n = strLen(s);
-    let i = cellNew(0);
-    let start = cellNew(0);
-    let acc = cellNew(Nil);
-    let hasErr = cellNew(false);
-    while (cellGet(i) < n && !cellGet(hasErr))
-        invariant 0 <= cellGet(i) && cellGet(i) <= n
-        invariant 0 <= cellGet(start) && cellGet(start) <= cellGet(i)
-        decreases n - cellGet(i)
+    for (i = 0, start = 0, acc = Nil)
+        invariant 0 <= i && i <= n
+        invariant 0 <= start && start <= i
+        decreases n - i
     {
-        let idx = cellGet(i);
-        if (strByteAt(s, idx) == 44) {
-            let seg = trimSpaces(strSlice(s, cellGet(start), idx));
-            if (strLen(seg) == 0) {
-                cellSet(hasErr, true)
-            } else {
-                cellSet(acc, Cons(seg, cellGet(acc)));
-                cellSet(start, idx + 1)
-            }
-        } else ();
-        cellSet(i, idx + 1)
-    };
-    if (cellGet(hasErr)) {
-        Err("empty comparator around ',' in version requirement")
-    } else {
-        let lastSeg = trimSpaces(strSlice(s, cellGet(start), n));
-        if (strLen(lastSeg) == 0) {
-            Err("empty comparator around ',' in version requirement")
+        if (i >= n) {
+            let lastSeg = trimSpaces(strSlice(s, start, n));
+            if (strLen(lastSeg) == 0) Err("empty comparator around ',' in version requirement")
+            else Ok(listRev(Cons(lastSeg, acc)))
+        } else if (strByteAt(s, i) == 44) {
+            let seg = trimSpaces(strSlice(s, start, i));
+            if (strLen(seg) == 0) Err("empty comparator around ',' in version requirement")
+            else continue(i + 1, i + 1, Cons(seg, acc))
         } else {
-            Ok(listRev(Cons(lastSeg, cellGet(acc))))
+            continue(i + 1, start, acc)
         }
     }
 }
 
 verified def splitSpaceTokens(s: String): List String = {
     let n = strLen(s);
-    let i = cellNew(0);
-    let start = cellNew(-1);
-    let acc = cellNew(Nil);
-    while (cellGet(i) < n)
-        invariant 0 <= cellGet(i) && cellGet(i) <= n
-        invariant cellGet(start) == -1 || (0 <= cellGet(start) && cellGet(start) < cellGet(i))
-        decreases n - cellGet(i)
+    for (i = 0, start = -1, acc = Nil)
+        invariant 0 <= i && i <= n
+        invariant start == -1 || (0 <= start && start < i)
+        decreases n - i
     {
-        let idx = cellGet(i);
-        if (isSpaceByte(strByteAt(s, idx))) {
-            if (cellGet(start) >= 0) {
-                cellSet(acc, Cons(strSlice(s, cellGet(start), idx), cellGet(acc)));
-                cellSet(start, -1)
-            } else ()
+        if (i >= n) {
+            let finalAcc = if (start >= 0) Cons(strSlice(s, start, n), acc) else acc;
+            listRev(finalAcc)
+        } else if (isSpaceByte(strByteAt(s, i))) {
+            if (start >= 0) continue(i + 1, -1, Cons(strSlice(s, start, i), acc))
+            else continue(i + 1, start, acc)
         } else {
-            if (cellGet(start) < 0) {
-                cellSet(start, idx)
-            } else ()
-        };
-        cellSet(i, idx + 1)
-    };
-    if (cellGet(start) >= 0) {
-        cellSet(acc, Cons(strSlice(s, cellGet(start), n), cellGet(acc)))
-    } else ();
-    listRev(cellGet(acc))
+            if (start < 0) continue(i + 1, i, acc)
+            else continue(i + 1, start, acc)
+        }
+    }
 }
 
 verified def isPureOpToken(tok: String): Bool =
